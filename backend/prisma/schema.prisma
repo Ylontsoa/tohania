@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Canal {
+  WHATSAPP
+  WEB
+  SMS
+}
+
+enum NiveauRisque {
+  STANDARD
+  SENSIBLE
+  CRITIQUE
+}
+
+enum Emetteur {
+  UTILISATEUR
+  BOT
+  SUPERVISEUR
+}
+
+enum StatutRelation {
+  INITIE
+  CONFIRME
+  SANS_SUITE
+}
+
+enum StatutAlerte {
+  EN_ATTENTE
+  PRIS_EN_CHARGE
+  RESOLU
+}
+
+enum StatutContenu {
+  BROUILLON
+  EN_VALIDATION
+  PUBLIE
+}
+
+enum Langue {
+  FR
+  MG
+}
+
+enum TypeConsentement {
+  TRAITEMENT_DONNEES
+  PARTAGE_PROFESSIONNEL
+}
+
+model Session {
+  id              Int              @id @default(autoincrement())
+  token           String           @unique
+  canal           Canal
+  niveauRisque    NiveauRisque     @default(STANDARD)
+  createdAt       DateTime         @default(now())
+  lastActivityAt  DateTime         @updatedAt
+  expireAt        DateTime?
+  messages        Message[]
+  consentements   Consentement[]
+  misesEnRelation MiseEnRelation[]
+  alertes         AlerteUrgence[]
+  retour          RetourSession?
+}
+
+model Message {
+  id                Int             @id @default(autoincrement())
+  sessionId         Int
+  session           Session         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  emetteur          Emetteur
+  contenu           String
+  intentionDetectee String?
+  scoreRisque       Decimal?        @db.Decimal(3, 2)
+  createdAt         DateTime        @default(now())
+  alerte            AlerteUrgence?
+}
+
+model Consentement {
+  id               Int              @id @default(autoincrement())
+  sessionId        Int
+  session          Session          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  type             TypeConsentement
+  accepte          Boolean
+  dateConsentement DateTime         @default(now())
+}
+
+model CategorieBesoin {
+  id                Int                @id @default(autoincrement())
+  nom               String
+  description       String?
+  baseConnaissances BaseConnaissance[]
+}
+
+model BaseConnaissance {
+  id          Int             @id @default(autoincrement())
+  categorieId Int
+  categorie   CategorieBesoin @relation(fields: [categorieId], references: [id])
+  question    String
+  reponse     String
+  langue      Langue          @default(FR)
+  validePar   String?
+  statut      StatutContenu   @default(BROUILLON)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model SpecialiteProfessionnelle {
+  id             Int             @id @default(autoincrement())
+  nom            String
+  professionnels Professionnel[]
+}
+
+model Professionnel {
+  id              Int                       @id @default(autoincrement())
+  nom             String
+  specialiteId    Int
+  specialite      SpecialiteProfessionnelle @relation(fields: [specialiteId], references: [id])
+  telephone       String?
+  email           String?
+  ville           String?
+  adresse         String?
+  disponibilite   String?
+  verifie         Boolean                   @default(false)
+  createdAt       DateTime                  @default(now())
+  misesEnRelation MiseEnRelation[]
+}
+
+model MiseEnRelation {
+  id              Int            @id @default(autoincrement())
+  sessionId       Int
+  session         Session        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  professionnelId Int
+  professionnel   Professionnel  @relation(fields: [professionnelId], references: [id])
+  dateContact     DateTime       @default(now())
+  statut          StatutRelation @default(INITIE)
+}
+
+model NumeroUrgence {
+  id          Int     @id @default(autoincrement())
+  nom         String
+  numero      String
+  zone        String?
+  description String?
+}
+
+model Superviseur {
+  id              Int             @id @default(autoincrement())
+  nom             String
+  role            String?
+  contact         String?
+  motDePasseHash  String
+  disponible      Boolean         @default(true)
+  alertesTraitees AlerteUrgence[]
+}
+
+model AlerteUrgence {
+  id          Int          @id @default(autoincrement())
+  sessionId   Int
+  session     Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  messageId   Int          @unique
+  message     Message      @relation(fields: [messageId], references: [id])
+  dateAlerte  DateTime     @default(now())
+  traiteParId Int?
+  traitePar   Superviseur? @relation(fields: [traiteParId], references: [id])
+  statut      StatutAlerte @default(EN_ATTENTE)
+}
+
+model RetourSession {
+  id          Int      @id @default(autoincrement())
+  sessionId   Int      @unique
+  session     Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  utile       Boolean?
+  commentaire String?
+  createdAt   DateTime @default(now())
+}

@@ -1,0 +1,21 @@
+# Dépendances
+node_modules/
+dist/
+build/
+
+# Fichiers d'environnement
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+
+# Fichiers Prisma générés (optionnel)
+backend/prisma/migrations/dev.db*
